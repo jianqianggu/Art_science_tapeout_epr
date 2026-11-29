@@ -1,6 +1,6 @@
 `default_nettype none
 `timescale 1ns/1ps
-// tt_um_jianqianggu_avs_sink.v - Tiny Tapeout top: USB PD EPR AVS sink
+// tt_um_jianqianggu_epr_sink.v - Tiny Tapeout top: USB PD EPR AVS sink
 //
 // Turns a USB-C charger with EPR AVS (e.g. Apple 140 W: EPR AVS 15-28 V) into
 // an adjustable 15.0-28.0 V, 5 A supply. A FUSB302B on the daughterboard does
@@ -24,7 +24,7 @@
 //      [2] INT_N (unused), [3] FAULT_N in, [4] OUT_EN, [5] FULL_5A,
 //      [6] ATTACHED, [7] LOAD_STANDBY
 
-module tt_um_jianqianggu_avs_sink #(
+module tt_um_jianqianggu_epr_sink #(
     parameter integer CLK_HZ = 10_000_000,
     parameter integer I2C_HZ = 400_000
 )(
@@ -91,7 +91,7 @@ module tt_um_jianqianggu_avs_sink #(
     wire        ev_acc, ev_rej, ev_rdy, ev_gsc, ev_hrx, ev_err;
     wire        scl_low, sda_low;
 
-    avs_sink_fsm u_sink (
+    epr_sink_fsm u_sink (
         .clk(clk), .rst(rst), .tick_10ms(sample),
         .attached(attached),
         .ev_caps(ev_caps), .caps_epr(caps_epr),
@@ -106,7 +106,7 @@ module tt_um_jianqianggu_avs_sink #(
         .mode(mode), .v_idx(v_idx), .load_standby(standby), .state(st)
     );
 
-    fusb302_ctrl #(.CLK_HZ(CLK_HZ), .I2C_HZ(I2C_HZ)) u_phy (
+    epr_fusb302_ctrl #(.CLK_HZ(CLK_HZ), .I2C_HZ(I2C_HZ)) u_phy (
         .clk(clk), .rst(rst), .tick_1ms(tick_1ms),
         .scl_low(scl_low), .sda_low(sda_low), .sda_in(uio_in[1]),
         .attached(attached),
@@ -134,7 +134,7 @@ module tt_um_jianqianggu_avs_sink #(
     // ---------------- pins ----------------
     wire [6:0] seg;
     wire       dp;
-    vdisp_1digit u_disp (.mode(mode), .v_idx(v_idx), .fault(fault), .seg(seg), .dp(dp));
+    epr_vdisp_1digit u_disp (.mode(mode), .v_idx(v_idx), .fault(fault), .seg(seg), .dp(dp));
 
     assign uo_out  = {dp, seg};
     assign uio_out = {standby, attached, full, out_en, 4'b0000};

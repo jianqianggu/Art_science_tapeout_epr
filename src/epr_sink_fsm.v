@@ -1,6 +1,6 @@
 `default_nettype none
 `timescale 1ns/1ps
-// avs_sink_fsm.v - USB PD R3.2 EPR AVS sink policy (compact, 1x1 version).
+// epr_sink_fsm.v - USB PD R3.2 EPR AVS sink policy (compact, 1x1 version).
 //
 // For chargers whose adjustable range is EPR AVS only (e.g. Apple 140 W:
 // EPR AVS 15-28 V). Sequence (R3.2 6.4.10, 8.3.3.26):
@@ -26,7 +26,7 @@
 // state: 0 unattached, 1 wait caps, 2 evaluate, 3 wait Accept, 4 wait PS_RDY,
 //        5 EPR AVS contract, 6 wait EPR entry, 7 hard reset, 8 5 V only (ONLY_5V)
 
-module avs_sink_fsm #(
+module epr_sink_fsm #(
     parameter integer T_WAIT_CAPS  = 62,    // x 10 ms: tTypeCSinkWaitCap 620 ms
     parameter integer T_SENDER     = 3,     // 20-30 ms: tSenderResponse
     parameter integer T_PS_TRANS   = 80,    // 800 ms: > tAvsSrcTransLarge (700 ms)

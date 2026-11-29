@@ -1,14 +1,15 @@
 # Daughterboard specification
 
-The daughterboard connects the Tiny Tapeout chip (`tt_um_jianqianggu_avs_sink`) to a
+The daughterboard connects the Tiny Tapeout chip (`tt_um_jianqianggu_epr_sink`) to a
 USB-C charger and to your power-supply cables. It carries the USB PD PHY (an onsemi
 FUSB302B), a Type-C port protector (TI TPD4S480), the power path from VBUS to the
 output terminals, and nothing else: all negotiation logic is on the chip.
 
 The board is specified for USB PD EPR: its protection, voltage ratings and
-current path cover VBUS up to 28 V at 5 A. This chip (the `epr-1x1` design) uses
-EPR AVS, 15.0-28.0 V at up to 5 A. The SPR AVS chip on `main` (9.0-20.0 V, 3 A)
-uses the same board with the 2.9 A current-limit resistor.
+current path cover VBUS up to 28 V at 5 A. This chip (`tt_um_jianqianggu_epr_sink`)
+uses EPR AVS, 15.0-28.0 V at up to 5 A. The SPR AVS chip
+(`tt_um_jianqianggu_avs_sink`, repository jianqianggu/Art_science_tapeout,
+9.0-20.0 V, 3 A) uses the same board with the 2.9 A current-limit resistor.
 
 > Status: this is a design specification, not a finished, tested board. Part
 > numbers marked *example* are suggestions that fit the ratings below; check
@@ -34,7 +35,7 @@ uses the same board with the 2.9 A current-limit resistor.
 | VBUS range the board must survive | up to 28 V, +5 % = 29.4 V | top of the EPR AVS range |
 | Components on VBUS / output | rated 60 V or more (capacitors 63 V or 100 V) | margin over 29.4 V and the TVS clamp voltage |
 | Output current (this chip) | up to 5.0 A continuous (3.0 A on chargers below 140 W) | EPR AVS at 140 W: 140 W / 28 V = 5 A |
-| eFuse current limit | **about 5.5 A with this chip** (2.9 A with the SPR chip on `main`) | AVS has no current limit at the charger; the sink must not draw more than it requested |
+| eFuse current limit | **about 5.5 A with this chip** (2.9 A with the SPR chip) | AVS has no current limit at the charger; the sink must not draw more than it requested |
 | Capacitance directly on VBUS (before the eFuse) | 1-10 µF | cSnkBulk at attach (USB PD R3.2 Table 7.24) |
 | Total capacitance on VBUS with the output on | at most 100 µF (input + output side) | cSnkBulkPd |
 | CC capacitance (each line, including the TPD4S480's ~74 pF) | 200-600 pF | FUSB302B reference schematic (Table 43) |
@@ -210,4 +211,4 @@ then draw at most 500 mA (iSnkStdby).
    charger to clear it.
 6. **Non-EPR charger or cable:** the display stays at `-` (5 V) and `OUT_EN`
    stays low until the charger is unplugged. An SPR AVS charger (such as the Apple
-   40 W) needs the SPR chip on `main`.
+   40 W) needs the SPR chip (jianqianggu/Art_science_tapeout).

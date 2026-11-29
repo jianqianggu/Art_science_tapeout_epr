@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
 #
-# Tests for tt_um_jianqianggu_avs_sink (USB PD EPR AVS sink with FUSB302B).
+# Tests for tt_um_jianqianggu_epr_sink (USB PD EPR AVS sink with FUSB302B).
 #
 # tb.v puts a behavioral FUSB302B with a 140 W EPR charger behind it
 # (fusb302_model.v) on the chip's I2C pins.

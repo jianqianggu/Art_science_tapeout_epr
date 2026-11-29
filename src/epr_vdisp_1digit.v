@@ -1,6 +1,6 @@
 `default_nettype none
 `timescale 1ns/1ps
-// vdisp_1digit.v - contract voltage on ONE 7-segment digit.
+// epr_vdisp_1digit.v - contract voltage on ONE 7-segment digit.
 //   EPR AVS, step index 0 = 15.0 V ... 26 = 28.0 V: volts above 15 as a hex
 //   digit, dp = ".5" (index bit 0):
 //     15.0 V -> "0"   15.5 V -> "0."   24.0 V -> "9"
@@ -8,7 +8,7 @@
 //   5 V -> "-",  no power -> blank,  output fault -> "E"
 // Segment order {g,f,e,d,c,b,a}, active high (Tiny Tapeout demo board:
 // uo_out[6:0] = a..g, uo_out[7] = dp).
-module vdisp_1digit (
+module epr_vdisp_1digit (
     input  wire [1:0] mode,            // 0 no power, 1 5 V, 2 EPR AVS
     input  wire [4:0] v_idx,           // 0 = 15.0 V ... 26 = 28.0 V
     input  wire       fault,

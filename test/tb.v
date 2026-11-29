@@ -44,9 +44,9 @@ module tb ();
 `endif
 
 `ifdef GL_TEST
-  tt_um_jianqianggu_avs_sink user_project (
+  tt_um_jianqianggu_epr_sink user_project (
 `else
-  tt_um_jianqianggu_avs_sink #(.CLK_HZ(TB_CLK_HZ)) user_project (
+  tt_um_jianqianggu_epr_sink #(.CLK_HZ(TB_CLK_HZ)) user_project (
 `endif
 
       // Include power ports for the Gate Level test:

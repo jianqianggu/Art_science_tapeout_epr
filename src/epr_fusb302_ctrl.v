@@ -1,8 +1,8 @@
 `default_nettype none
 `timescale 1ns/1ps
-// fusb302_ctrl.v
+// epr_fusb302_ctrl.v
 // Drives an onsemi FUSB302B (I2C address 0x22) as a USB PD sink PHY and turns
-// its FIFOs into the event interface of avs_sink_fsm.
+// its FIFOs into the event interface of epr_sink_fsm.
 //
 // The FUSB302B does BMC, 4b5b, CRC32, GoodCRC (AUTO_CRC) and retries
 // (AUTO_RETRY). This block:
@@ -20,7 +20,7 @@
 //   * sends Hard Reset (Control3.SEND_HARD_RESET) and handles received ones.
 // Register and token values are from the FUSB302B datasheet (Tables 15-41).
 
-module fusb302_ctrl #(
+module epr_fusb302_ctrl #(
     parameter integer CLK_HZ = 10_000_000,
     parameter integer I2C_HZ = 400_000
 )(
@@ -33,7 +33,7 @@ module fusb302_ctrl #(
     output wire        sda_low,
     input  wire        sda_in,
 
-    // To avs_sink_fsm
+    // To epr_sink_fsm
     output reg         attached,
     output wire        ev_caps,           // SPR Source_Capabilities
     output reg         caps_epr,          // ...5 V PDO B23 "EPR Mode capable"
@@ -49,7 +49,7 @@ module fusb302_ctrl #(
     output wire        ev_hard_reset_rx,
     output wire        ev_error,
 
-    // From avs_sink_fsm
+    // From epr_sink_fsm
     input  wire        epr,               // in EPR Mode: rdo_send sends EPR_Request
     input  wire [4:0]  req_idx,           // EPR_Request voltage step (0 = 15.0 V, 0.5 V steps)
     input  wire        rdo_send,
@@ -78,7 +78,7 @@ module fusb302_ctrl #(
     wire       i_busy;
     wire [7:0] i_dout;
 
-    i2c_master #(.CLK_HZ(CLK_HZ), .I2C_HZ(I2C_HZ)) u_i2c (
+    epr_i2c_master #(.CLK_HZ(CLK_HZ), .I2C_HZ(I2C_HZ)) u_i2c (
         .clk(clk), .rst(rst),
         .go(i_go), .cmd(i_cmd), .din(i_din), .ack_send(i_ack),
         .busy(i_busy), .dout(i_dout),

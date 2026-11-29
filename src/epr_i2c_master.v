@@ -1,12 +1,12 @@
 `default_nettype none
 `timescale 1ns/1ps
-// i2c_master.v
+// epr_i2c_master.v
 // Byte-level I2C master with open-drain outputs (drive low or release).
 // One command at a time: START (also repeated start), STOP, WRITE byte,
 // READ byte (+ ACK or NACK). A command is accepted when go=1 and busy=0.
 // No clock stretching (the FUSB302B does not stretch).
 
-module i2c_master #(
+module epr_i2c_master #(
     parameter integer CLK_HZ = 10_000_000,
     parameter integer I2C_HZ = 400_000
 )(

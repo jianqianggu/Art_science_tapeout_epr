@@ -13,12 +13,13 @@ a Request: the chip enters EPR Mode, reassembles the chunked
 EPR_Source_Capabilities, sends EPR_Request with a copy of the APDO, and keeps the
 EPR contract alive with EPR_KeepAlive.
 
-This is the `epr-1x1` branch. The SPR AVS chip (9.0-20.0 V, 3 A, for chargers
-such as the Apple 40 W Dynamic) is on `main`; both use the same daughterboard.
+This is one of two Tiny Tapeout projects. The other, the SPR AVS chip
+(9.0-20.0 V, 3 A, for chargers such as the Apple 40 W Dynamic), is in
+[jianqianggu/Art_science_tapeout](https://github.com/jianqianggu/Art_science_tapeout). Both use the same daughterboard.
 
 - Datasheet page for the shuttle: [docs/info.md](docs/info.md)
 - Daughterboard specification: [docs/daughterboard.md](docs/daughterboard.md)
-- Top module: `tt_um_jianqianggu_avs_sink`, clock 10 MHz
+- Top module: `tt_um_jianqianggu_epr_sink`, clock 10 MHz
 
 ## Contents
 
@@ -60,7 +61,7 @@ sequenceDiagram
 
 | Part | Responsible for | Not responsible for |
 |---|---|---|
-| **Chip** (`tt_um_jianqianggu_avs_sink`) | sink policy (what to request and when), PD message building and parsing, MessageID counter, FUSB302B setup and polling over I2C, timeouts and Hard Reset decisions, button handling, display, `OUT_EN` and fault latch | anything analog; CC signalling; current limiting |
+| **Chip** (`tt_um_jianqianggu_epr_sink`) | sink policy (what to request and when), PD message building and parsing, MessageID counter, FUSB302B setup and polling over I2C, timeouts and Hard Reset decisions, button handling, display, `OUT_EN` and fault latch | anything analog; CC signalling; current limiting |
 | **FUSB302B** (daughterboard) | Rd terminations on CC1/CC2, BMC encode/decode, 4b5b, CRC-32, automatic GoodCRC, retries, VBUS detection, TX/RX FIFOs | message content (AVS is just data to it) |
 | **Daughterboard protection and power path** | TPD4S480 (CC short-to-VBUS protection, VBUS divider for the FUSB302B), TVS, input/output capacitance limits, the eFuse (current limit 5.5 A, switching on `OUT_EN`, `FAULT_N`), output terminals; sized for 5 A and 28 V | deciding the voltage |
 | **Tiny Tapeout demo board** | 10 MHz clock, reset, 3.3 V supply, UP/DOWN inputs (`ui[0]`, `ui[1]`), 7-segment display (`uo_out`) | |
@@ -85,12 +86,12 @@ Full electrical requirements, BOM and layout rules: [docs/daughterboard.md](docs
 
 ```mermaid
 flowchart TB
-    subgraph TOP["tt_um_jianqianggu_avs_sink (top)"]
+    subgraph TOP["tt_um_jianqianggu_epr_sink (top)"]
         TICK["1 ms prescaler<br/>and 10 ms button sampler"]
-        FSM["avs_sink_fsm<br/>sink policy"]
-        DRV["fusb302_ctrl<br/>FUSB302B driver and message layer"]
-        I2C["i2c_master<br/>byte level, open drain"]
-        DISP["vdisp_1digit<br/>voltage on one digit"]
+        FSM["epr_sink_fsm<br/>sink policy"]
+        DRV["epr_fusb302_ctrl<br/>FUSB302B driver and message layer"]
+        I2C["epr_i2c_master<br/>byte level, open drain"]
+        DISP["epr_vdisp_1digit<br/>voltage on one digit"]
         OUTEN["OUT_EN and fault latch"]
     end
     BTN["UP / DOWN<br/>ui[0], ui[1]"] --> TICK
@@ -109,11 +110,11 @@ flowchart TB
 
 | File | Module | Job | Interface |
 |---|---|---|---|
-| `src/tt_um_jianqianggu_avs_sink.v` | top | pins, 1 ms prescaler, button sampling (10 ms), `OUT_EN` and fault latch | Tiny Tapeout pins |
-| `src/avs_sink_fsm.v` | `avs_sink_fsm` | sink policy: SPR 5 V contract, EPR entry, EPR_Request, keep-alive, timers (10 ms ticks), Hard Reset decisions | events in; message requests out; contract (mode, step) out |
-| `src/fusb302_ctrl.v` | `fusb302_ctrl` | FUSB302B setup, CC orientation, polling, RX FIFO parse (EPR Mode capable bit, EPR_Mode action, chunked EPR caps: keeps the EPR AVS APDO), Chunk Request, TX FIFO packets (Request, EPR_Mode, EPR_Request, EPR_KeepAlive, Sink_Capabilities, Accept, Not_Supported), MessageID | I2C master commands; PD events to the FSM |
-| `src/i2c_master.v` | `i2c_master` | one I2C command at a time: START, STOP, WRITE byte, READ byte + ACK/NACK | `go`/`busy` handshake, open-drain pin controls |
-| `src/vdisp_1digit.v` | `vdisp_1digit` | contract voltage on one digit | mode, step, fault in; segments out |
+| `src/tt_um_jianqianggu_epr_sink.v` | top | pins, 1 ms prescaler, button sampling (10 ms), `OUT_EN` and fault latch | Tiny Tapeout pins |
+| `src/epr_sink_fsm.v` | `epr_sink_fsm` | sink policy: SPR 5 V contract, EPR entry, EPR_Request, keep-alive, timers (10 ms ticks), Hard Reset decisions | events in; message requests out; contract (mode, step) out |
+| `src/epr_fusb302_ctrl.v` | `epr_fusb302_ctrl` | FUSB302B setup, CC orientation, polling, RX FIFO parse (EPR Mode capable bit, EPR_Mode action, chunked EPR caps: keeps the EPR AVS APDO), Chunk Request, TX FIFO packets (Request, EPR_Mode, EPR_Request, EPR_KeepAlive, Sink_Capabilities, Accept, Not_Supported), MessageID | I2C master commands; PD events to the FSM |
+| `src/epr_i2c_master.v` | `epr_i2c_master` | one I2C command at a time: START, STOP, WRITE byte, READ byte + ACK/NACK | `go`/`busy` handshake, open-drain pin controls |
+| `src/epr_vdisp_1digit.v` | `epr_vdisp_1digit` | contract voltage on one digit | mode, step, fault in; segments out |
 
 Compact encodings used to fit one tile:
 
@@ -129,7 +130,7 @@ Compact encodings used to fit one tile:
 
 ## State diagrams
 
-### Sink policy (`avs_sink_fsm`)
+### Sink policy (`epr_sink_fsm`)
 
 State numbers are the values of the internal `state` register: 0 UNATTACHED,
 1 WAIT_CAPS, 2 EVAL, 3 WAIT_ACCEPT, 4 WAIT_PS_RDY, 5 EPR_READY, 6 WAIT_EPR,
@@ -166,7 +167,7 @@ stateDiagram-v2
 answered from any attached state except `HARD_RESET`, without leaving the
 current state.
 
-### FUSB302B driver (`fusb302_ctrl`)
+### FUSB302B driver (`epr_fusb302_ctrl`)
 
 Each state is one I2C transaction (a register write or a burst read).
 
@@ -234,12 +235,13 @@ Display: the decimal point means ".5"; the digit is the volts above 15, in hex:
 
 GF180 (`gf180mcuD`), 1x1 tile, 10 MHz timing constraint (`CLOCK_PERIOD` 100 ns).
 Generic synthesis estimate (Yosys, before the flow): about 32.3k µm², against
-30.4k µm² for the SPR chip on `main`, which the flow placed at 74 %
-utilization. The CI flow numbers for this branch are in its `gds` run.
+30.4k µm² for the SPR chip, which the flow placed at 74 % utilization. The CI
+flow numbers for this design are in the `gds` run.
 
-Other variants on other branches: `main` (SPR AVS 9.0-20.0 V, 3 A, 1x1),
-`avs-sink` (SPR AVS before the 1x1 compaction, 1x2) and `avs-sink-bmc` (the whole
-USB PD PHY on the chip, no FUSB302B, 1x2).
+Other variants: the SPR AVS chip in [jianqianggu/Art_science_tapeout](https://github.com/jianqianggu/Art_science_tapeout) (`main`: 9.0-20.0 V, 3 A, 1x1;
+branches `avs-sink`, SPR AVS before the 1x1 compaction, 1x2, and `avs-sink-bmc`,
+the whole USB PD PHY on the chip with no FUSB302B, 1x2). This design started as
+its `epr-1x1` branch.
 
 ## Tests
 
