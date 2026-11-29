@@ -199,10 +199,10 @@ then draw at most 500 mA (iSnkStdby).
    set the clock to 10 MHz. Check 3.3 V on the FUSB302B and the TPD4S480. `ATTACHED`
    stays low, the display is blank, `OUT_EN` is low, `FAULT_N` is high.
 2. **Charger, no load:** plug in an EPR AVS charger (Apple 140 W) with a 5 A EPR
-   cable. `ATTACHED` goes high, the display shows `-` then `0`, and `FULL_5A` and
+   cable. `ATTACHED` goes high, the display shows `-` then a steady `5`, and `FULL_5A` and
    `OUT_EN` go high within about a second. The output reads 15.0 V +/-5 %.
    VBUS_LV reads about 0.5 V below VBUS.
-3. **Steps:** press UP; the output steps 0.5 V per press up to 28.0 V (`d`), and
+3. **Steps:** press UP; the output steps 0.5 V per press up to 28.0 V (blinking `8`), and
    DOWN steps back. Above about 24 V, VBUS_LV drops to about 0.42 x VBUS.
 4. **Load:** with an electronic load, draw 1 A, 3 A, then 4.8 A at 15 V and 28 V.
    Check the eFuse and connector temperatures.

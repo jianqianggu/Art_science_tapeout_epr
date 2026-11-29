@@ -15,9 +15,10 @@
 // daughterboard's eFuse on in the EPR AVS contract, and keeps it off during
 // the 5 V -> 15 V transition.
 //
-// Display (one digit on uo_out): volts above 15 as hex, dp = ".5"
-//   "0" = 15.0 V, "5." = 20.5 V, "9" = 24.0 V, "A" = 25 V, "b" = 26 V, "C" = 27 V,
-//   "d" = 28.0 V, "-" = 5 V, blank = 0 V,
+// Display (one digit on uo_out): last digit of the volts, dp = ".5", and the
+// digit blinks from 20 V up:
+//   "5" = 15.0 V, "9." = 19.5 V (steady); "0" = 20.0 V, "5." = 25.5 V,
+//   "8" = 28.0 V (blinking); "-" = 5 V, blank = 0 V,
 //   "E" = output fault (FAULT_N went low), cleared by unplugging or reset
 //
 // uio: [0] SCL, [1] SDA (open drain, 4.7k pull-ups on the daughterboard),
@@ -134,7 +135,15 @@ module tt_um_jianqianggu_epr_sink #(
     // ---------------- pins ----------------
     wire [6:0] seg;
     wire       dp;
-    epr_vdisp_1digit u_disp (.mode(mode), .v_idx(v_idx), .fault(fault), .seg(seg), .dp(dp));
+    // blink: 640 ms cycle of 10 ms ticks, digit off for the last 160 ms
+    reg [5:0] blk;
+    always @(posedge clk) begin
+        if (rst)         blk <= 6'd0;
+        else if (sample) blk <= blk + 6'd1;
+    end
+
+    epr_vdisp_1digit u_disp (.mode(mode), .v_idx(v_idx), .fault(fault),
+                             .blink_off(&blk[5:4]), .seg(seg), .dp(dp));
 
     assign uo_out  = {dp, seg};
     assign uio_out = {standby, attached, full, out_en, 4'b0000};

@@ -24,8 +24,7 @@ module tb_local;
                 7'b0111111: c = "0";  7'b0000110: c = "1";  7'b1011011: c = "2";
                 7'b1001111: c = "3";  7'b1100110: c = "4";  7'b1101101: c = "5";
                 7'b1111101: c = "6";  7'b0000111: c = "7";  7'b1111111: c = "8";
-                7'b1101111: c = "9";  7'b1110111: c = "A";  7'b1111100: c = "b";
-                7'b0111001: c = "C";  7'b1011110: c = "d";  7'b1000000: c = "-";
+                7'b1101111: c = "9";  7'b1000000: c = "-";
                 7'b1111001: c = "E";  7'b0000000: c = " ";
                 default:    c = "?";
             endcase
@@ -40,12 +39,32 @@ module tb_local;
         input            full;
         input            out_en;
         begin
+            while (tb.user_project.u_disp.hide === 1'b1) @(posedge tb.clk);   // blink off phase
             if (show(tb.uo_out) !== disp || tb.uio_out[5] !== full || tb.uio_out[4] !== out_en) begin
                 errors = errors + 1;
                 $display("FAIL %0s: display '%s' full=%b out_en=%b (want '%s' %b %b)",
                          what, show(tb.uo_out), tb.uio_out[5], tb.uio_out[4], disp, full, out_en);
             end else
                 $display("ok   %0s: display '%s' full=%b out_en=%b", what, show(tb.uo_out), full, out_en);
+        end
+    endtask
+
+    // the digit blinks (20 V and up) or is steady: watch it for 700 ms
+    task check_blink;
+        input [8*44-1:0] what;
+        input            want;
+        integer          i, blanks;
+        begin
+            blanks = 0;
+            for (i = 0; i < 70; i = i + 1) begin
+                wait_ms(10);
+                if (tb.uo_out === 8'h00) blanks = blanks + 1;
+            end
+            if ((blanks > 0) !== want || tb.user_project.u_disp.tw !== want) begin
+                errors = errors + 1;
+                $display("FAIL %0s: %0d blank samples in 700 ms (want %0s)", what, blanks, want ? "blinking" : "steady");
+            end else
+                $display("ok   %0s: %0s (%0d of 70 samples blank)", what, want ? "blinking" : "steady", blanks);
         end
     endtask
 
@@ -100,7 +119,7 @@ module tb_local;
         check("SPR 5 V contract, entering EPR", "- ", 1'b0, 1'b0);
         expect_int("SPR Request 5 V, EPR capable", tb.phy.last_rdo, 32'h10419064);
         wait_ms(200);
-        check("EPR AVS 15.0 V 5 A", "0 ", 1'b1, 1'b1);
+        check("EPR AVS 15.0 V 5 A", "5 ", 1'b1, 1'b1);
         expect_int("EPR_Mode Enter sent", tb.phy.n_enter, 1);
         expect_int("Chunk Requests sent", tb.phy.n_crq, 1);
         expect_int("EPR_Request 15.0 V 5 A", tb.phy.last_rdo, 32'h9044B064);
@@ -111,27 +130,31 @@ module tb_local;
         if (tb.phy.n_ka - n0 < 5) begin errors = errors + 1; $display("FAIL only %0d EPR_KeepAlive in 2 s", tb.phy.n_ka - n0); end
         else $display("ok   %0d EPR_KeepAlive in 2 s", tb.phy.n_ka - n0);
         expect_int("charger keep-alive timeouts", tb.phy.n_ka_timeout, 0);
-        check("still at 15.0 V", "0 ", 1'b1, 1'b1);
+        check("still at 15.0 V", "5 ", 1'b1, 1'b1);
+        check_blink("15.0 V digit", 1'b0);
 
         // ---- buttons ----
         press(0);
-        check("up -> 15.5 V", "0.", 1'b1, 1'b1);
+        check("up -> 15.5 V", "5.", 1'b1, 1'b1);
         expect_int("15.5 V EPR_Request", tb.phy.last_rdo, 32'h9044D864);
         press(1); press(1);
-        check("down x2 -> 15.0 V (floor)", "0 ", 1'b1, 1'b1);
+        check("down x2 -> 15.0 V (floor)", "5 ", 1'b1, 1'b1);
         for (k = 0; k < 20; k = k + 1) press(0);
-        check("up x20 -> 25.0 V", "A ", 1'b1, 1'b1);
+        check("up x20 -> 25.0 V", "5 ", 1'b1, 1'b1);
         expect_int("25.0 V EPR_Request", tb.phy.last_rdo, 32'h9047D064);
+        check_blink("25.0 V digit", 1'b1);
         for (k = 0; k < 8; k = k + 1) press(0);
-        check("up x8 -> 28.0 V (ceiling)", "d ", 1'b1, 1'b1);
+        check("up x8 -> 28.0 V (ceiling)", "8 ", 1'b1, 1'b1);
         expect_int("28.0 V EPR_Request", tb.phy.last_rdo, 32'h9048C064);
         press(1);
-        check("down -> 27.5 V", "C.", 1'b1, 1'b1);
+        check("down -> 27.5 V", "7.", 1'b1, 1'b1);
+        check_blink("27.5 V digit", 1'b1);
         expect_int("charger keep-alive timeouts", tb.phy.n_ka_timeout, 0);
 
         // ---- eFuse fault ----
         tb.fault_n = 1'b0; wait_ms(2); tb.fault_n = 1'b1; wait_ms(2);
         check("FAULT_N low -> E, output off", "E ", 1'b1, 1'b0);
+        check_blink("fault E", 1'b0);
 
         // ---- charger sends a VDM, EPR_Get_Sink_Cap, Get_Sink_Cap, a GoodCRC ----
         n0 = tb.phy.n_ns;
@@ -158,21 +181,21 @@ module tb_local;
         tb.phy.vbus = 1'b1;
         wait_ms(1500);
         expect_int("sink Hard Reset after no caps", tb.phy.n_hr_sent, n0 + 1);
-        check("renegotiated after replug", "0 ", 1'b1, 1'b1);
+        check("renegotiated after replug", "5 ", 1'b1, 1'b1);
 
         // ---- an EPR_Request the charger never acknowledges -> Hard Reset ----
         tb.phy.fail_tx = 1'b1;
         press(0);
         wait_ms(900);
         expect_int("Hard Reset after RETRYFAIL", tb.phy.n_hr_sent, n0 + 2);
-        check("recovered after RETRYFAIL", "0 ", 1'b1, 1'b1);
+        check("recovered after RETRYFAIL", "5 ", 1'b1, 1'b1);
 
         // ---- charger-initiated Hard Reset ----
         press(0); press(0);
-        check("at 16.0 V", "1 ", 1'b1, 1'b1);
+        check("at 16.0 V", "6 ", 1'b1, 1'b1);
         tb.phy.charger_hard_reset(1'b0);
         wait_ms(900);
-        check("recovered after charger Hard Reset", "0 ", 1'b1, 1'b1);
+        check("recovered after charger Hard Reset", "5 ", 1'b1, 1'b1);
 
         // ---- cable not EPR capable: Enter Failed -> stay on 5 V ----
         tb.phy.epr_fail = 1'b1;
@@ -190,7 +213,7 @@ module tb_local;
         tb.phy.avs_pdo = 32'hD2309664;      // EPR AVS 15-28 V, 100 W
         replug;
         wait_ms(600);
-        check("100 W EPR AVS, 15.0 V 3 A", "0 ", 1'b0, 1'b1);
+        check("100 W EPR AVS, 15.0 V 3 A", "5 ", 1'b0, 1'b1);
         expect_int("EPR_Request position 10, 3 A", tb.phy.last_rdo, 32'hA044B03C);
         tb.phy.add36   = 1'b0;
         tb.phy.avs_pdo = 32'hD230968C;
@@ -201,7 +224,7 @@ module tb_local;
         tb.phy.vbus = 1'b1;
         tb.phy.charger_hard_reset(1'b1);
         wait_ms(600);
-        check("CC2 orientation", "0 ", 1'b1, 1'b1);
+        check("CC2 orientation", "5 ", 1'b1, 1'b1);
 
         expect_int("charger keep-alive timeouts", tb.phy.n_ka_timeout, 0);
         expect_int("model protocol errors", tb.phy.errors, 0);

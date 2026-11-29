@@ -19,7 +19,8 @@ make -B
   FUSB302B, finds CC1, and shows `-` on the 5 V default contract.
 - `test_epr_and_buttons` (RTL): SPR 5 V Request with EPR capable, EPR entry,
   the Chunk Request, EPR_Request 15.0 V 5 A with the exact words, keep-alive
-  while idle, 0.5 V steps up to `d` (28.0 V) and back, and an eFuse fault.
+  while idle, 0.5 V steps up to 28.0 V and back with the digit steady below
+  20 V and blinking from 20 V, and an eFuse fault.
 
 RTL runs with `CLK_HZ` = 1 MHz (set in `tb.v`) to keep the test short; the gate
 level netlist is built for 10 MHz.

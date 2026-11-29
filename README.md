@@ -87,7 +87,7 @@ Full electrical requirements, BOM and layout rules: [docs/daughterboard.md](docs
 ```mermaid
 flowchart TB
     subgraph TOP["tt_um_jianqianggu_epr_sink (top)"]
-        TICK["1 ms prescaler<br/>and 10 ms button sampler"]
+        TICK["1 ms prescaler, 10 ms button sampler,<br/>640 ms blink counter"]
         FSM["epr_sink_fsm<br/>sink policy"]
         DRV["epr_fusb302_ctrl<br/>FUSB302B driver and message layer"]
         I2C["epr_i2c_master<br/>byte level, open drain"]
@@ -110,11 +110,11 @@ flowchart TB
 
 | File | Module | Job | Interface |
 |---|---|---|---|
-| `src/tt_um_jianqianggu_epr_sink.v` | top | pins, 1 ms prescaler, button sampling (10 ms), `OUT_EN` and fault latch | Tiny Tapeout pins |
+| `src/tt_um_jianqianggu_epr_sink.v` | top | pins, 1 ms prescaler, button sampling (10 ms), blink counter, `OUT_EN` and fault latch | Tiny Tapeout pins |
 | `src/epr_sink_fsm.v` | `epr_sink_fsm` | sink policy: SPR 5 V contract, EPR entry, EPR_Request, keep-alive, timers (10 ms ticks), Hard Reset decisions | events in; message requests out; contract (mode, step) out |
 | `src/epr_fusb302_ctrl.v` | `epr_fusb302_ctrl` | FUSB302B setup, CC orientation, polling, RX FIFO parse (EPR Mode capable bit, EPR_Mode action, chunked EPR caps: keeps the EPR AVS APDO), Chunk Request, TX FIFO packets (Request, EPR_Mode, EPR_Request, EPR_KeepAlive, Sink_Capabilities, Accept, Not_Supported), MessageID | I2C master commands; PD events to the FSM |
 | `src/epr_i2c_master.v` | `epr_i2c_master` | one I2C command at a time: START, STOP, WRITE byte, READ byte + ACK/NACK | `go`/`busy` handshake, open-drain pin controls |
-| `src/epr_vdisp_1digit.v` | `epr_vdisp_1digit` | contract voltage on one digit | mode, step, fault in; segments out |
+| `src/epr_vdisp_1digit.v` | `epr_vdisp_1digit` | contract voltage on one digit: last digit of the volts, dp = .5, blinking from 20 V | mode, step, fault, blink phase in; segments out |
 
 Compact encodings used to fit one tile:
 
@@ -217,19 +217,20 @@ stateDiagram-v2
 | `uo[7]` | display decimal point (".5 V") |
 | `uio[0..7]` | daughterboard, see the interface table above |
 
-Display: the decimal point means ".5"; the digit is the volts above 15, in hex:
+Display: the digit is the last digit of the volts and the decimal point means
+".5". From 20 V up the digit blinks (640 ms cycle, off for the last 160 ms), so
+the same digit can mean 15 V (steady) or 25 V (blinking):
 
 | Display | Voltage |
 |---|---|
-| `0` / `0.` | 15.0 V / 15.5 V |
-| `1` ... `9.` | 16.0 V ... 24.5 V |
-| `A` / `A.` | 25.0 V / 25.5 V |
-| `b` / `b.` | 26.0 V / 26.5 V |
-| `C` / `C.` | 27.0 V / 27.5 V |
-| `d` | 28.0 V |
+| `5` / `5.` steady | 15.0 V / 15.5 V |
+| `6` ... `9.` steady | 16.0 V ... 19.5 V |
+| `0` / `0.` blinking | 20.0 V / 20.5 V |
+| `1` ... `7.` blinking | 21.0 V ... 27.5 V |
+| `8` blinking | 28.0 V |
 | `-` | 5 V (no EPR contract yet, or EPR refused) |
 | blank | no charger |
-| `E` | output fault |
+| `E` | output fault (steady) |
 
 ## Build results
 

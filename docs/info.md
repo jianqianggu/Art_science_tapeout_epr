@@ -38,21 +38,20 @@ capable) or offers no EPR AVS, the chip stays on 5 V (`-`) until it is unplugged
 To fit one tile, the voltage is kept as a 0.5 V step index, policy timers count
 10 ms ticks, and only the first EPR AVS APDO is kept.
 
-The display shows the contract voltage on one digit: the volts above 15 as a hex
-digit, with the decimal point meaning ".5".
+The display shows the contract voltage on one digit: the last digit of the
+volts, with the decimal point meaning ".5". From 20 V up the digit blinks (on
+for about 0.5 s, off for 0.16 s), so a steady `5` is 15 V and a blinking `5` is
+25 V.
 
 | Voltage | Display |
 |---|---|
 | 0 V (no charger) | blank |
 | 5 V (before EPR, or EPR refused) | `-` |
-| 15.0 V | `0` |
-| 15.5 V | `0.` |
-| 20.0 V | `5` |
-| 24.0 V | `9` |
-| 25.0 V | `A` |
-| 26.0 V | `b` |
-| 27.0 V | `C` |
-| 28.0 V | `d` |
+| 15.0 V / 15.5 V | `5` / `5.` steady |
+| 16.0 V ... 19.5 V | `6` ... `9.` steady |
+| 20.0 V / 20.5 V | `0` / `0.` blinking |
+| 21.0 V ... 27.5 V | `1` ... `7.` blinking |
+| 28.0 V | `8` blinking |
 | output fault | `E` |
 
 `OUT_EN` turns on the daughterboard's eFuse only in the EPR AVS contract, and is
@@ -67,11 +66,12 @@ and a 5 A EPR cable (e-marked, 50 V). With a non-EPR cable the charger refuses
 EPR Mode and the display stays on `-`.
 
 1. Set the clock to 10 MHz and press reset. Plug in the charger. `ATTACHED` goes
-   high and the display shows `-`, then `0` within about half a second.
+   high and the display shows `-`, then a steady `5` within about half a second.
 2. `OUT_EN` (and `FULL_5A` on a 140 W charger) go high. The output terminals now
    carry 15.0 V.
-3. Press UP (`ui[0]`) to go up 0.5 V per press (`0.`, `1`, ... `d` = 28.0 V).
-   Press DOWN (`ui[1]`) to go back down to `0` (15.0 V).
+3. Press UP (`ui[0]`) to go up 0.5 V per press (`5.`, `6`, ... `9.`, then
+   blinking `0` = 20.0 V ... blinking `8` = 28.0 V). Press DOWN (`ui[1]`) to go
+   back down to a steady `5` (15.0 V).
 
 The buttons are sampled every 10 ms, so they need no external debouncing.
 

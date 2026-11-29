@@ -17,11 +17,12 @@ from cocotb.triggers import ClockCycles
 GL = os.environ.get("GATES") == "yes"
 CYCLES_PER_MS = 10_000 if GL else 1_000
 
-# uo_out[6:0] = segments a..g, uo_out[7] = decimal point (".5")
+# uo_out[6:0] = segments a..g, uo_out[7] = decimal point (".5").
+# The digit is the last digit of the volts; from 20 V up it blinks.
 SEGMENTS = {
     0x3F: "0", 0x06: "1", 0x5B: "2", 0x4F: "3", 0x66: "4",
-    0x6D: "5", 0x7D: "6", 0x07: "7", 0x7F: "8", 0x6F: "9", 0x77: "A",
-    0x7C: "b", 0x39: "C", 0x5E: "d", 0x40: "-", 0x79: "E", 0x00: " ",
+    0x6D: "5", 0x7D: "6", 0x07: "7", 0x7F: "8", 0x6F: "9",
+    0x40: "-", 0x79: "E", 0x00: " ",
 }
 
 # uio_out bits
@@ -31,6 +32,23 @@ OUT_EN, FULL_5A, ATTACHED = 4, 5, 6
 def display(dut):
     v = int(dut.uo_out.value)
     return SEGMENTS.get(v & 0x7F, "?") + ("." if v & 0x80 else "")
+
+
+async def shown(dut):
+    """The digit, read outside the blink's off phase (RTL only)."""
+    while int(dut.user_project.u_disp.hide.value):
+        await ClockCycles(dut.clk, CYCLES_PER_MS)
+    return display(dut)
+
+
+async def blinking(dut):
+    """Watch the digit for 700 ms: True if it goes blank (RTL only)."""
+    blanks = 0
+    for _ in range(70):
+        await ClockCycles(dut.clk, 10 * CYCLES_PER_MS)
+        blanks += int(dut.uo_out.value) == 0
+    assert (blanks > 0) == bool(int(dut.user_project.u_disp.tw.value))
+    return blanks > 0
 
 
 def pin(dut, bit):
@@ -76,11 +94,11 @@ async def test_epr_and_buttons(dut):
     await start(dut)
 
     await wait_ms(dut, 200)          # SPR caps at ~150 ms -> 5 V with EPR capable
-    assert display(dut) == "-"
+    assert await shown(dut) == "-"
     assert int(dut.phy.last_rdo.value) == 0x10419064
 
     await wait_ms(dut, 200)          # EPR_Mode, 2-chunk EPR caps, EPR_Request
-    assert display(dut) == "0"       # 15.0 V
+    assert await shown(dut) == "5"   # 15.0 V, steady
     assert pin(dut, FULL_5A) == 1
     assert pin(dut, OUT_EN) == 1
     assert int(dut.phy.n_crq.value) == 1
@@ -89,29 +107,31 @@ async def test_epr_and_buttons(dut):
     ka = int(dut.phy.n_ka.value)
     await wait_ms(dut, 1200)         # idle: EPR_KeepAlive every 300 ms
     assert int(dut.phy.n_ka.value) - ka >= 3
+    assert not await blinking(dut)   # below 20 V: steady
     assert int(dut.phy.n_ka_timeout.value) == 0
 
     await press(dut, 0)
-    assert display(dut) == "0."      # 15.5 V
+    assert await shown(dut) == "5."  # 15.5 V
     assert int(dut.phy.last_rdo.value) == 0x9044D864
     for _ in range(18):
         await press(dut, 0)
-    assert display(dut) == "9."      # 24.5 V
+    assert await shown(dut) == "4."  # 24.5 V, blinking
+    assert await blinking(dut)
     await press(dut, 0)
-    assert display(dut) == "A"       # 25.0 V
+    assert await shown(dut) == "5"   # 25.0 V, blinking
     for _ in range(7):
         await press(dut, 0)
-    assert display(dut) == "d"       # 28.0 V, stays there
+    assert await shown(dut) == "8"   # 28.0 V, stays there
     assert int(dut.phy.last_rdo.value) == 0x9048C064
     await press(dut, 1)
-    assert display(dut) == "C."      # 27.5 V
+    assert await shown(dut) == "7."  # 27.5 V
 
     # eFuse reports a fault: output off, "E" until unplugged
     dut.fault_n.value = 0
     await wait_ms(dut, 2)
     dut.fault_n.value = 1
     await wait_ms(dut, 2)
-    assert display(dut) == "E"
+    assert await shown(dut) == "E"
     assert pin(dut, OUT_EN) == 0
 
     assert int(dut.phy.n_ka_timeout.value) == 0
